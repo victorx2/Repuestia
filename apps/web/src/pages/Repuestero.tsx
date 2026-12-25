@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { CSV_TEMPLATE, parseCsv, STATES } from "@buscarepuesto/shared";
 import { SetupBanner } from "../components/SetupBanner";
 import { useAuth } from "../lib/AuthContext";
+import { IMPORT_ACCEPT, readTabularText } from "../lib/importFile";
 
 export function Repuestero() {
   const {
@@ -55,30 +56,26 @@ export function Repuestero() {
     else setMsg("Cuenta creada. Si pide confirmación de email, confírmala e inicia sesión.");
   }
 
-  function onFile(file: File) {
+  async function onFile(file: File) {
     setErr("");
     setMsg("");
-    const reader = new FileReader();
-    reader.onload = () => {
-      void (async () => {
-        try {
-          const incoming = parseCsv(String(reader.result ?? ""));
-          if (incoming.length === 0) {
-            setErr("El archivo no tiene filas válidas.");
-            return;
-          }
-          setBusy(true);
-          const e2 = await mergeListings(incoming);
-          setBusy(false);
-          if (e2) setErr(e2);
-          else setMsg(`Cargados ${incoming.length} ítems en tu catálogo.`);
-        } catch (e) {
-          setBusy(false);
-          setErr(e instanceof Error ? e.message : "Error al leer CSV.");
-        }
-      })();
-    };
-    reader.readAsText(file, "UTF-8");
+    setBusy(true);
+    try {
+      const text = await readTabularText(file);
+      const incoming = parseCsv(text);
+      if (incoming.length === 0) {
+        setErr("El archivo no tiene filas válidas.");
+        setBusy(false);
+        return;
+      }
+      const e2 = await mergeListings(incoming);
+      setBusy(false);
+      if (e2) setErr(e2);
+      else setMsg(`Cargados ${incoming.length} ítems en tu catálogo.`);
+    } catch (e) {
+      setBusy(false);
+      setErr(e instanceof Error ? e.message : "Error al leer el archivo.");
+    }
   }
 
   function downloadTemplate() {
@@ -113,8 +110,8 @@ export function Repuestero() {
         <header className="panel-head">
           <h2>Cargar catálogo automotriz</h2>
           <p>
-            Regístrate gratis con email, sube tu CSV y cuando alguien busque un
-            código, te aparece con teléfono y dirección.{" "}
+            Regístrate gratis con email, sube tu CSV o Excel y cuando alguien
+            busque un código, te aparece con teléfono y dirección.{" "}
             <strong>100% gratis · sin membresía</strong>.
           </p>
         </header>
@@ -329,8 +326,8 @@ export function Repuestero() {
       <header className="panel-head">
         <h2>Mi catálogo de repuestos</h2>
         <p>
-          Sube CSV: código, nombre, marca, modelo, observación. Queda en la base
-          compartida en la nube.
+          Sube CSV o Excel (.xlsx / .xls): código, nombre, marca, modelo,
+          observación. Queda en la base compartida en la nube.
         </p>
       </header>
 
@@ -341,27 +338,34 @@ export function Repuestero() {
           disabled={busy}
           onClick={() => fileRef.current?.click()}
         >
-          Subir catálogo CSV
+          Subir catálogo
         </button>
         <input
           ref={fileRef}
           type="file"
-          accept=".csv,text/csv"
+          accept={IMPORT_ACCEPT}
           hidden
           onChange={(e) => {
             const f = e.target.files?.[0];
-            if (f) onFile(f);
+            if (f) void onFile(f);
             e.target.value = "";
           }}
         />
         <button type="button" className="btn-ghost" onClick={downloadTemplate}>
-          Descargar plantilla
+          Descargar plantilla CSV
         </button>
         <button
           type="button"
           className="btn-ghost"
           disabled={busy}
           onClick={() => {
+            if (
+              !window.confirm(
+                "¿Vaciar todo el catálogo? Esta acción no se puede deshacer.",
+              )
+            ) {
+              return;
+            }
             void (async () => {
               setBusy(true);
               const e2 = await clearListings();
@@ -384,7 +388,7 @@ export function Repuestero() {
 
       {sessionListings.length === 0 ? (
         <div className="empty">
-          Aún no tienes repuestos en el catálogo. Sube el CSV o descarga la
+          Aún no tienes repuestos en el catálogo. Sube CSV/Excel o descarga la
           plantilla.
         </div>
       ) : (

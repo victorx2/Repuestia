@@ -10,11 +10,16 @@ type Props = {
 
 export function LatestListings({ onOpenDealer }: Props) {
   const [latest, setLatest] = useState<SearchHit[]>([]);
+  const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
 
   useEffect(() => {
-    if (!supabaseConfigured) return;
+    if (!supabaseConfigured) {
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
+    setLoading(true);
     fetchLatestListings(12)
       .then((rows) => {
         if (!cancelled) setLatest(rows);
@@ -22,6 +27,9 @@ export function LatestListings({ onOpenDealer }: Props) {
       .catch((e) => {
         if (!cancelled)
           setErr(e instanceof Error ? e.message : "Error al cargar listados");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
@@ -30,6 +38,16 @@ export function LatestListings({ onOpenDealer }: Props) {
 
   if (!supabaseConfigured) return null;
   if (err) return <p className="bad">{err}</p>;
+  if (loading) {
+    return (
+      <section className="latest-section">
+        <header className="latest-head">
+          <h2>Últimos listados</h2>
+          <p className="muted">Cargando…</p>
+        </header>
+      </section>
+    );
+  }
   if (latest.length === 0) {
     return (
       <section className="latest-section">

@@ -28,3 +28,4 @@ apps/web/.env.*
 publish-github.ps1
 
 .vercel
+.env*.local

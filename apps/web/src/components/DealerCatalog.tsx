@@ -13,11 +13,15 @@ type Props = {
 export function DealerCatalog({ dealerId, highlightCode, onBack }: Props) {
   const [dealer, setDealer] = useState<DealerProfile | null>(null);
   const [listings, setListings] = useState<ListingRow[]>([]);
+  const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
   const highlight = highlightCode?.trim().toUpperCase() ?? "";
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setErr("");
+    setDealer(null);
     Promise.all([fetchDealer(dealerId), fetchDealerListings(dealerId)])
       .then(([d, list]) => {
         if (cancelled) return;
@@ -27,6 +31,9 @@ export function DealerCatalog({ dealerId, highlightCode, onBack }: Props) {
       .catch((e) => {
         if (!cancelled)
           setErr(e instanceof Error ? e.message : "Error al cargar catálogo");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
@@ -44,13 +51,24 @@ export function DealerCatalog({ dealerId, highlightCode, onBack }: Props) {
     );
   }
 
-  if (!dealer) {
+  if (loading) {
     return (
       <section className="dealer-catalog">
         <button type="button" className="btn-ghost catalog-back" onClick={onBack}>
           ← Volver
         </button>
         <p className="muted">Cargando catálogo…</p>
+      </section>
+    );
+  }
+
+  if (!dealer) {
+    return (
+      <section className="dealer-catalog">
+        <button type="button" className="btn-ghost catalog-back" onClick={onBack}>
+          ← Volver
+        </button>
+        <p className="bad">No encontramos este local.</p>
       </section>
     );
   }

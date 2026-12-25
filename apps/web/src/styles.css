@@ -1111,3 +1111,67 @@ tr:last-child td {
     grid-template-columns: 1fr;
   }
 }
+
+.site-footer {
+  margin-top: auto;
+  border-top: 1px solid rgba(15, 61, 46, 0.12);
+  background: linear-gradient(180deg, transparent, rgba(15, 61, 46, 0.04));
+  padding: 1.75rem 1rem 2.25rem;
+}
+
+.site-footer-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.site-footer p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.site-footer strong {
+  color: var(--text, #0f3d2e);
+}
+
+.site-footer-note {
+  font-size: 0.82rem !important;
+  opacity: 0.9;
+}
+
+.site-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.65rem;
+  align-items: center;
+}
+
+.legal-page {
+  max-width: 720px;
+}
+
+.legal-body {
+  display: grid;
+  gap: 0.85rem;
+  color: var(--muted);
+  line-height: 1.55;
+  font-size: 0.98rem;
+}
+
+.legal-body h3 {
+  margin: 0.4rem 0 0;
+  color: var(--text, #0f3d2e);
+  font-size: 1.05rem;
+}
+
+.legal-body p,
+.legal-body ul {
+  margin: 0;
+}
+
+.legal-body ul {
+  padding-left: 1.2rem;
+}

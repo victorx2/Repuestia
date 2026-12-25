@@ -146,6 +146,12 @@ export function Buscar() {
           {!searching && <strong>{submitted}</strong>}
           {!searching &&
             (submittedState ? ` · ${submittedState}` : " · nacional")}
+          {!searching && results.length >= 200 && (
+            <span className="muted">
+              {" "}
+              · mostrando los primeros 200; afina el código o el estado
+            </span>
+          )}
           {" · "}
           <button
             type="button"

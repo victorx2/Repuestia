@@ -134,6 +134,27 @@ export async function fetchDirectoryStats(): Promise<{
   lastUpdatedMs: number;
 }> {
   const sb = requireSupabase();
+  const rpc = await sb.rpc("directory_stats");
+  if (!rpc.error && rpc.data && typeof rpc.data === "object") {
+    const d = rpc.data as Record<string, unknown>;
+    const lastRaw = d.last_updated;
+    const lastUpdatedMs =
+      typeof lastRaw === "string"
+        ? Date.parse(lastRaw)
+        : typeof lastRaw === "number"
+          ? lastRaw
+          : 0;
+    return {
+      dealers: Number(d.dealers) || 0,
+      listings: Number(d.listings) || 0,
+      codes: Number(d.codes) || 0,
+      states: Number(d.states) || 0,
+      withListings: Number(d.with_listings) || 0,
+      lastUpdatedMs: lastUpdatedMs || Date.now(),
+    };
+  }
+
+  // Fallback si aún no corrieron migration 003
   const [dealersRes, listingsRes] = await Promise.all([
     sb.from("dealers").select("id, state, updated_at"),
     sb.from("listings").select("part_number, dealer_id, created_at"),
@@ -164,6 +185,30 @@ export async function fetchDirectoryStats(): Promise<{
     withListings: dealersWith.size,
     lastUpdatedMs: last || Date.now(),
   };
+}
+
+/** Conteos de ítems por local (una sola query / RPC). */
+export async function fetchListingCountsByDealer(): Promise<
+  Record<string, number>
+> {
+  const sb = requireSupabase();
+  const rpc = await sb.rpc("listing_counts_by_dealer");
+  if (!rpc.error && rpc.data && typeof rpc.data === "object") {
+    const out: Record<string, number> = {};
+    for (const [id, n] of Object.entries(rpc.data as Record<string, unknown>)) {
+      out[id] = Number(n) || 0;
+    }
+    return out;
+  }
+
+  const { data, error } = await sb.from("listings").select("dealer_id");
+  if (error) throw error;
+  const out: Record<string, number> = {};
+  for (const row of data ?? []) {
+    const id = row.dealer_id as string;
+    out[id] = (out[id] ?? 0) + 1;
+  }
+  return out;
 }
 
 function toHits(rows: ListingJoin[]): SearchHit[] {

@@ -1,33 +1,57 @@
 import { useEffect, useState } from "react";
 import { AuthProvider, useAuth } from "./lib/AuthContext";
 import { Buscar } from "./pages/Buscar";
+import {
+  LegalPage,
+  PrivacidadContent,
+  TerminosContent,
+} from "./pages/Legal";
 import { Operador } from "./pages/Operador";
 import { Repuestero } from "./pages/Repuestero";
 
-type Page = "buscar" | "repuestero" | "operador";
+type Page = "buscar" | "repuestero" | "operador" | "privacidad" | "terminos";
+
+function hashToPage(hash: string): Page | null {
+  if (hash === "#operador") return "operador";
+  if (hash === "#privacidad") return "privacidad";
+  if (hash === "#terminos") return "terminos";
+  return null;
+}
 
 function Shell() {
   const { isAdmin } = useAuth();
-  const [page, setPage] = useState<Page>(() =>
-    typeof window !== "undefined" && window.location.hash === "#operador"
-      ? "operador"
-      : "buscar",
-  );
+  const [page, setPage] = useState<Page>(() => {
+    if (typeof window === "undefined") return "buscar";
+    return hashToPage(window.location.hash) ?? "buscar";
+  });
 
   useEffect(() => {
     const onHash = () => {
-      if (window.location.hash === "#operador") setPage("operador");
+      const next = hashToPage(window.location.hash);
+      if (next) setPage(next);
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
   useEffect(() => {
-    if (page === "operador") {
-      if (window.location.hash !== "#operador") {
-        window.location.hash = "operador";
-      }
-    } else if (window.location.hash === "#operador") {
+    const want =
+      page === "operador"
+        ? "#operador"
+        : page === "privacidad"
+          ? "#privacidad"
+          : page === "terminos"
+            ? "#terminos"
+            : "";
+    if (want) {
+      if (window.location.hash !== want) window.location.hash = want.slice(1);
+      return;
+    }
+    if (
+      window.location.hash === "#operador" ||
+      window.location.hash === "#privacidad" ||
+      window.location.hash === "#terminos"
+    ) {
       history.replaceState(null, "", window.location.pathname);
     }
   }, [page]);
@@ -86,10 +110,40 @@ function Shell() {
           <Buscar />
         ) : page === "repuestero" ? (
           <Repuestero />
+        ) : page === "privacidad" ? (
+          <LegalPage title="Privacidad" onBack={() => setPage("buscar")}>
+            <PrivacidadContent />
+          </LegalPage>
+        ) : page === "terminos" ? (
+          <LegalPage title="Términos de uso" onBack={() => setPage("buscar")}>
+            <TerminosContent />
+          </LegalPage>
         ) : (
           <Operador />
         )}
       </main>
+
+      <footer className="site-footer">
+        <div className="site-footer-inner">
+          <p>
+            <strong>Repuestia</strong> — directorio de repuestos automotrices.
+            100% gratis · sin membresía · el precio se acuerda con el local.
+          </p>
+          <p className="site-footer-links">
+            <button type="button" className="linkish" onClick={() => setPage("privacidad")}>
+              Privacidad
+            </button>
+            <span aria-hidden>·</span>
+            <button type="button" className="linkish" onClick={() => setPage("terminos")}>
+              Términos
+            </button>
+          </p>
+          <p className="site-footer-note">
+            Los datos de locales (teléfono, dirección) se muestran para contacto
+            directo comprador–vendedor. No somos intermediarios de la compra.
+          </p>
+        </div>
+      </footer>
     </div>
   );
 }

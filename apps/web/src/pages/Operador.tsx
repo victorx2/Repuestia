@@ -13,9 +13,10 @@ import {
   adminUpsertDealers,
   fetchAllDealers,
   fetchDirectoryStats,
-  fetchDealerListings,
+  fetchListingCountsByDealer,
 } from "../lib/api";
 import { useAuth } from "../lib/AuthContext";
+import { IMPORT_ACCEPT, readTabularText } from "../lib/importFile";
 
 function downloadBlob(filename: string, text: string) {
   const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
@@ -46,9 +47,10 @@ export function Operador() {
   const catalogFileRef = useRef<HTMLInputElement>(null);
 
   async function refresh() {
-    const [d, s] = await Promise.all([
+    const [d, s, countsMap] = await Promise.all([
       fetchAllDealers(),
       fetchDirectoryStats(),
+      fetchListingCountsByDealer(),
     ]);
     setDealers(d);
     setStats({
@@ -57,14 +59,7 @@ export function Operador() {
       codes: s.codes,
       states: s.states,
     });
-    const next: Record<string, number> = {};
-    await Promise.all(
-      d.map(async (dealer) => {
-        const list = await fetchDealerListings(dealer.id);
-        next[dealer.id] = list.length;
-      }),
-    );
-    setCounts(next);
+    setCounts(countsMap);
   }
 
   useEffect(() => {
@@ -83,23 +78,14 @@ export function Operador() {
     if (e2) setErr(e2);
   }
 
-  function readFile(file: File): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result ?? ""));
-      reader.onerror = () => reject(new Error("No se pudo leer el archivo"));
-      reader.readAsText(file, "UTF-8");
-    });
-  }
-
   async function onDealersFile(file: File) {
     setErr("");
     setMsg("");
     try {
-      const text = await readFile(file);
+      const text = await readTabularText(file);
       const rows = parseDealersCsv(text);
       if (rows.length === 0) {
-        setErr("El CSV de locales no tiene filas válidas.");
+        setErr("El archivo de locales no tiene filas válidas.");
         return;
       }
       setBusy(true);
@@ -119,10 +105,10 @@ export function Operador() {
     setErr("");
     setMsg("");
     try {
-      const text = await readFile(file);
+      const text = await readTabularText(file);
       const rows = parseCatalogByDealerCsv(text);
       if (rows.length === 0) {
-        setErr("El CSV de catálogo no tiene filas válidas.");
+        setErr("El archivo de catálogo no tiene filas válidas.");
         return;
       }
       setBusy(true);
@@ -245,7 +231,8 @@ export function Operador() {
         <section className="ops-card">
           <h3>1. Locales</h3>
           <p className="muted">
-            Columnas: negocio, telefono, direccion, estado, ciudad
+            Columnas: negocio, telefono, direccion, estado, ciudad · CSV o
+            Excel (.xlsx / .xls)
           </p>
           <div className="toolbar">
             <button
@@ -254,12 +241,12 @@ export function Operador() {
               disabled={busy}
               onClick={() => dealersFileRef.current?.click()}
             >
-              Importar locales CSV
+              Importar locales
             </button>
             <input
               ref={dealersFileRef}
               type="file"
-              accept=".csv,text/csv"
+              accept={IMPORT_ACCEPT}
               hidden
               onChange={(e) => {
                 const f = e.target.files?.[0];
@@ -274,7 +261,7 @@ export function Operador() {
                 downloadBlob("plantilla-locales.csv", DEALERS_CSV_TEMPLATE)
               }
             >
-              Plantilla
+              Plantilla CSV
             </button>
           </div>
         </section>
@@ -283,7 +270,7 @@ export function Operador() {
           <h3>2. Catálogo</h3>
           <p className="muted">
             Columnas: telefono (o negocio), codigo, nombre, marca, modelo,
-            observacion
+            observacion · CSV o Excel (.xlsx / .xls)
           </p>
           <div className="toolbar">
             <button
@@ -292,12 +279,12 @@ export function Operador() {
               disabled={busy}
               onClick={() => catalogFileRef.current?.click()}
             >
-              Importar catálogo CSV
+              Importar catálogo
             </button>
             <input
               ref={catalogFileRef}
               type="file"
-              accept=".csv,text/csv"
+              accept={IMPORT_ACCEPT}
               hidden
               onChange={(e) => {
                 const f = e.target.files?.[0];
@@ -315,7 +302,7 @@ export function Operador() {
                 )
               }
             >
-              Plantilla
+              Plantilla CSV
             </button>
           </div>
         </section>
@@ -326,7 +313,7 @@ export function Operador() {
 
       <h3 className="ops-list-title">Locales en la base</h3>
       {dealers.length === 0 ? (
-        <div className="empty">Aún no hay locales. Importa el CSV.</div>
+        <div className="empty">Aún no hay locales. Importa CSV o Excel.</div>
       ) : (
         <div className="table-wrap">
           <table>
